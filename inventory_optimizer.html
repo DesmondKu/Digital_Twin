@@ -185,29 +185,6 @@
   <p class="mono" id="last-updated" style="font-size:12px;color:var(--text-3)">No data loaded</p>
 </header>
 
-<!-- Upload Section -->
-<div id="upload-section">
-  <p class="section-label">Load your dataset</p>
-  <div class="upload-zone" id="upload-zone">
-    <input type="file" id="csv-input" accept=".csv,.xlsx,.xls" />
-    <div class="upload-icon">📂</div>
-    <h2>Drop your UCI Online Retail CSV here</h2>
-    <p>
-      Required columns: <strong>StockCode, Description, Quantity, InvoiceDate, UnitPrice</strong><br>
-      Cancellations (InvoiceNo starting with C) are filtered out automatically.<br><br>
-      <strong>Don't have the file yet?</strong><br>
-      Download from UCI:&nbsp;
-      <a class="dl-link" href="https://archive.ics.uci.edu/dataset/352/online+retail" target="_blank" onclick="event.stopPropagation()">archive.ics.uci.edu/dataset/352/online+retail</a>
-      &nbsp;→ convert the .xlsx to .csv in Excel<br>
-      Or from Kaggle (already CSV):&nbsp;
-      <a class="dl-link" href="https://www.kaggle.com/datasets/jihyeseo/online-retail-data-set-from-uci-ml-repo" target="_blank" onclick="event.stopPropagation()">kaggle.com — Online Retail UCI</a>
-    </p>
-    <div class="progress-bar-wrap" id="progress-wrap">
-      <div class="progress-bar" id="progress-bar"></div>
-    </div>
-  </div>
-  <div id="banner" class="banner"></div>
-</div>
 
 <!-- Dashboard (shown after data loads) -->
 <div id="dashboard">
@@ -365,6 +342,55 @@ function getParams() {
   };
 }
 
+// ── Auto-load CSV from GitHub ───────────────────────────────────────────────
+const GITHUB_CSV_URL =
+  'https://raw.githubusercontent.com/DesmondKu/Digital_Twin/main/online_retail_II.csv';
+
+window.addEventListener('DOMContentLoaded', () => {
+  autoLoadCSV();
+});
+
+function autoLoadCSV() {
+  showBanner(
+    'banner',
+    'Loading dataset from GitHub...',
+    'info'
+  );
+
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('progress-bar').style.width = '15%';
+
+  Papa.parse(GITHUB_CSV_URL, {
+    download: true,
+    header: true,
+    skipEmptyLines: true,
+    worker: false,
+
+    complete(results) {
+      document.getElementById('progress-bar').style.width = '70%';
+
+      if (!results.data || results.data.length === 0) {
+        showBanner(
+          'banner',
+          'Failed to load CSV from GitHub.',
+          'err'
+        );
+        return;
+      }
+
+      processData(results.data, results.meta.fields || []);
+    },
+
+    error(err) {
+      showBanner(
+        'banner',
+        'GitHub CSV load failed: ' + err.message,
+        'err'
+      );
+    }
+  });
+}
+
 // ── CSV Parsing ───────────────────────────────────────────────────────────────
 function showBanner(id, msg, type) {
   const el = document.getElementById(id);
@@ -507,8 +533,7 @@ function processData(rows, fields) {
   ].join('');
 
   showBanner('banner', `✓ Loaded ${commas(rawRows.length)} transactions across ${Object.keys(skuMap).length} SKUs. Cancellations filtered out.`, 'ok');
-
-  document.getElementById('upload-section').style.display = 'none';
+  
   document.getElementById('dashboard').style.display = 'block';
 
   applyFiltersAndRefresh();
