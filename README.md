@@ -31,9 +31,9 @@ That's it. No server needed, no `npm install`, no Python environment.
 
 ## How it was built — step by step
 
-### No external dataset was used
+### Public Kaggle dataset was used
 
-All data is **synthetic** — generated mathematically inside the code. This makes the model self-contained and easy to understand before connecting real data.
+Online Retail II UCI: https://www.kaggle.com/datasets/mashlyn/online-retail-ii-uci?resource=download
 
 ---
 

@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Supply Chain — Inventory Optimization Model</title>
+<title>Supply Chain — Inventory Optimization (Real Data)</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -13,315 +14,164 @@
     --surface: #ffffff;
     --surface2: #f0efe9;
     --border: rgba(0,0,0,0.10);
-    --border-strong: rgba(0,0,0,0.18);
+    --border-strong: rgba(0,0,0,0.20);
     --text: #1a1917;
     --text-2: #5f5e5a;
     --text-3: #999891;
     --blue: #378ADD;
     --blue-bg: #E6F1FB;
     --blue-text: #0C447C;
-    --green: #639922;
     --green-bg: #EAF3DE;
     --green-text: #3B6D11;
-    --amber: #BA7517;
     --amber-bg: #FAEEDA;
     --amber-text: #854F0B;
-    --red: #E24B4A;
     --red-bg: #FCEBEB;
     --red-text: #A32D2D;
     --pink: #D4537E;
     --radius: 8px;
     --radius-lg: 12px;
   }
-
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #1a1917;
-      --surface: #232220;
-      --surface2: #2c2b28;
-      --border: rgba(255,255,255,0.10);
-      --border-strong: rgba(255,255,255,0.18);
-      --text: #f0efe9;
-      --text-2: #b4b2a9;
-      --text-3: #888780;
-      --blue-bg: #042C53;
-      --blue-text: #85B7EB;
-      --green-bg: #173404;
-      --green-text: #97C459;
-      --amber-bg: #412402;
-      --amber-text: #EF9F27;
-      --red-bg: #501313;
-      --red-text: #F09595;
+      --bg: #1a1917; --surface: #232220; --surface2: #2c2b28;
+      --border: rgba(255,255,255,0.10); --border-strong: rgba(255,255,255,0.20);
+      --text: #f0efe9; --text-2: #b4b2a9; --text-3: #888780;
+      --blue-bg: #042C53; --blue-text: #85B7EB;
+      --green-bg: #173404; --green-text: #97C459;
+      --amber-bg: #412402; --amber-text: #EF9F27;
+      --red-bg: #501313; --red-text: #F09595;
     }
   }
 
-  body {
-    font-family: 'Georgia', 'Times New Roman', serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    padding: 2rem;
-  }
+  body { font-family: Georgia, 'Times New Roman', serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 2rem; }
 
-  /* ── Header ── */
-  header {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    margin-bottom: 2rem;
-    padding-bottom: 1.25rem;
-    border-bottom: 0.5px solid var(--border-strong);
-  }
-  header h1 {
-    font-size: 26px;
-    font-weight: normal;
-    letter-spacing: -0.5px;
-    color: var(--text);
-  }
+  /* Header */
+  header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 2rem; padding-bottom: 1.25rem; border-bottom: 0.5px solid var(--border-strong); flex-wrap: wrap; gap: 1rem; }
+  header h1 { font-size: 26px; font-weight: normal; letter-spacing: -0.5px; }
   header h1 span { color: var(--text-2); font-style: italic; }
-  header p { font-size: 13px; color: var(--text-3); font-family: 'Courier New', monospace; }
+  .mono { font-family: 'Courier New', monospace; }
+  .section-label { font-family: 'Courier New', monospace; font-size: 10px; font-weight: bold; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.12em; margin: 0 0 10px; }
 
-  /* ── Section label ── */
-  .section-label {
-    font-family: 'Courier New', monospace;
-    font-size: 10px;
-    font-weight: bold;
-    color: var(--text-3);
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    margin: 0 0 10px;
-  }
-
-  /* ── Metric cards ── */
-  .metrics {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0,1fr));
-    gap: 10px;
-    margin-bottom: 2rem;
-  }
-  .metric {
-    background: var(--surface);
-    border: 0.5px solid var(--border);
+  /* Upload zone */
+  .upload-zone {
+    border: 1.5px dashed var(--border-strong);
     border-radius: var(--radius-lg);
-    padding: 1rem 1.25rem;
+    padding: 3rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    background: var(--surface);
+    transition: border-color 0.2s, background 0.2s;
+    margin-bottom: 2rem;
+    position: relative;
   }
-  .metric .val { font-size: 26px; font-weight: normal; color: var(--text); letter-spacing: -1px; }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--blue); background: var(--blue-bg); }
+  .upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .upload-icon { font-size: 32px; margin-bottom: 12px; }
+  .upload-zone h2 { font-size: 18px; font-weight: normal; margin-bottom: 8px; color: var(--text); }
+  .upload-zone p { font-size: 13px; color: var(--text-2); font-family: 'Courier New', monospace; line-height: 1.7; }
+  .upload-zone .dl-link { color: var(--blue); text-decoration: none; font-weight: bold; }
+  .upload-zone .dl-link:hover { text-decoration: underline; }
+
+  /* Progress */
+  .progress-bar-wrap { background: var(--surface2); border-radius: 4px; height: 6px; margin: 1rem 0; overflow: hidden; display: none; }
+  .progress-bar { height: 100%; background: var(--blue); border-radius: 4px; transition: width 0.3s; width: 0%; }
+
+  /* Error / info banners */
+  .banner { padding: 10px 16px; border-radius: var(--radius); font-size: 13px; font-family: 'Courier New', monospace; margin-bottom: 1rem; display: none; }
+  .banner-err  { background: var(--red-bg);   color: var(--red-text);   display: block; }
+  .banner-info { background: var(--blue-bg);  color: var(--blue-text);  display: block; }
+  .banner-ok   { background: var(--green-bg); color: var(--green-text); display: block; }
+
+  /* Filters */
+  .filters { display: flex; gap: 10px; margin-bottom: 1.5rem; flex-wrap: wrap; align-items: center; }
+  .filters label { font-size: 12px; color: var(--text-2); font-family: 'Courier New', monospace; }
+  .filters select, .filters input[type=number] {
+    font-size: 13px; font-family: 'Courier New', monospace;
+    padding: 6px 10px; border-radius: var(--radius); border: 0.5px solid var(--border-strong);
+    background: var(--surface); color: var(--text); cursor: pointer;
+  }
+  .filters .reset-btn {
+    font-size: 12px; font-family: 'Courier New', monospace;
+    padding: 6px 14px; border-radius: var(--radius); border: 0.5px solid var(--border-strong);
+    background: transparent; color: var(--text-2); cursor: pointer;
+  }
+  .filters .reset-btn:hover { background: var(--surface2); }
+
+  /* Metric cards */
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 2rem; }
+  .metric { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; }
+  .metric .val { font-size: 26px; font-weight: normal; letter-spacing: -1px; }
   .metric .lbl { font-size: 11px; color: var(--text-2); margin-top: 4px; font-family: 'Courier New', monospace; }
   .metric .sub { font-size: 11px; color: var(--text-3); margin-top: 2px; font-family: 'Courier New', monospace; }
 
-  /* ── Controls ── */
-  .controls {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-    margin-bottom: 2rem;
-  }
-  .ctrl-card {
-    background: var(--surface);
-    border: 0.5px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 1.25rem;
-  }
-  .ctrl-card h3 {
-    font-size: 12px;
-    font-weight: normal;
-    font-family: 'Courier New', monospace;
-    color: var(--text-2);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-bottom: 14px;
-    padding-bottom: 10px;
-    border-bottom: 0.5px solid var(--border);
-  }
-  .ctrl-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-  }
+  /* Controls */
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem; }
+  .ctrl-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; }
+  .ctrl-card h3 { font-size: 12px; font-weight: normal; font-family: 'Courier New', monospace; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 0.5px solid var(--border); }
+  .ctrl-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
   .ctrl-row:last-child { margin-bottom: 0; }
-  .ctrl-row label {
-    font-size: 13px;
-    color: var(--text-2);
-    min-width: 160px;
-    font-family: 'Courier New', monospace;
-  }
-  .ctrl-row input[type=range] {
-    flex: 1;
-    -webkit-appearance: none;
-    appearance: none;
-    height: 4px;
-    background: var(--border-strong);
-    border-radius: 2px;
-    outline: none;
-    cursor: pointer;
-  }
-  .ctrl-row input[type=range]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 16px; height: 16px;
-    border-radius: 50%;
-    background: var(--text);
-    cursor: pointer;
-    border: 2px solid var(--surface);
-    box-shadow: 0 0 0 1px var(--border-strong);
-  }
-  .ctrl-row input[type=range]::-moz-range-thumb {
-    width: 16px; height: 16px;
-    border-radius: 50%;
-    background: var(--text);
-    cursor: pointer;
-    border: 2px solid var(--surface);
-  }
-  .ctrl-row .val {
-    font-size: 13px;
-    font-weight: bold;
-    min-width: 52px;
-    text-align: right;
-    font-family: 'Courier New', monospace;
-    color: var(--text);
-  }
+  .ctrl-row label { font-size: 13px; color: var(--text-2); min-width: 160px; font-family: 'Courier New', monospace; }
+  .ctrl-row input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 4px; background: var(--border-strong); border-radius: 2px; outline: none; cursor: pointer; }
+  .ctrl-row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--text); cursor: pointer; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border-strong); }
+  .ctrl-row .val { font-size: 13px; font-weight: bold; min-width: 52px; text-align: right; font-family: 'Courier New', monospace; }
 
-  /* ── Table ── */
-  .table-wrap {
-    background: var(--surface);
-    border: 0.5px solid var(--border);
-    border-radius: var(--radius-lg);
-    overflow: auto;
-    margin-bottom: 2rem;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-    min-width: 860px;
-  }
-  thead th {
-    background: var(--surface2);
-    color: var(--text-3);
-    font-weight: normal;
-    font-size: 10px;
-    font-family: 'Courier New', monospace;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    padding: 10px 14px;
-    text-align: left;
-    border-bottom: 0.5px solid var(--border);
-    white-space: nowrap;
-  }
-  tbody td {
-    padding: 11px 14px;
-    border-bottom: 0.5px solid var(--border);
-    color: var(--text);
-    vertical-align: middle;
-    white-space: nowrap;
-  }
+  /* Table */
+  .table-wrap { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: auto; margin-bottom: 2rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 900px; }
+  thead th { background: var(--surface2); color: var(--text-3); font-weight: normal; font-size: 10px; font-family: 'Courier New', monospace; text-transform: uppercase; letter-spacing: 0.08em; padding: 10px 14px; text-align: left; border-bottom: 0.5px solid var(--border); white-space: nowrap; cursor: pointer; user-select: none; }
+  thead th:hover { color: var(--text-2); }
+  thead th.sorted { color: var(--text); }
+  tbody td { padding: 10px 14px; border-bottom: 0.5px solid var(--border); color: var(--text); vertical-align: middle; white-space: nowrap; }
   tbody tr:last-child td { border-bottom: none; }
   tbody tr:hover { background: var(--surface2); }
-  .mono { font-family: 'Courier New', monospace; }
 
-  /* ── Badges ── */
-  .badge {
-    display: inline-block;
-    font-size: 10px;
-    font-family: 'Courier New', monospace;
-    font-weight: bold;
-    padding: 3px 8px;
-    border-radius: 4px;
-    letter-spacing: 0.04em;
-  }
-  .badge-ok { background: var(--green-bg); color: var(--green-text); }
+  /* Badges */
+  .badge { display: inline-block; font-size: 10px; font-family: 'Courier New', monospace; font-weight: bold; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.04em; }
+  .badge-ok   { background: var(--green-bg); color: var(--green-text); }
   .badge-warn { background: var(--amber-bg); color: var(--amber-text); }
-  .badge-crit { background: var(--red-bg); color: var(--red-text); }
+  .badge-crit { background: var(--red-bg);   color: var(--red-text); }
 
-  /* ── Charts ── */
-  .chart-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-    margin-bottom: 2rem;
-  }
-  .chart-card {
-    background: var(--surface);
-    border: 0.5px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 1.25rem;
-  }
-  .chart-card h3 {
-    font-size: 12px;
-    font-weight: normal;
-    font-family: 'Courier New', monospace;
-    color: var(--text-2);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-bottom: 12px;
-  }
+  /* Charts */
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem; }
+  .chart-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; }
+  .chart-card h3 { font-size: 12px; font-weight: normal; font-family: 'Courier New', monospace; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px; }
 
-  /* ── SKU tabs ── */
-  .sku-tabs {
-    display: flex;
-    gap: 5px;
-    margin-bottom: 12px;
-    flex-wrap: wrap;
-  }
-  .sku-tab {
-    font-size: 11px;
-    font-family: 'Courier New', monospace;
-    padding: 3px 10px;
-    border-radius: 4px;
-    border: 0.5px solid var(--border);
-    cursor: pointer;
-    background: transparent;
-    color: var(--text-2);
-    transition: all 0.15s;
-  }
+  /* SKU tabs */
+  .sku-tabs { display: flex; gap: 5px; margin-bottom: 12px; flex-wrap: wrap; }
+  .sku-tab { font-size: 11px; font-family: 'Courier New', monospace; padding: 3px 10px; border-radius: 4px; border: 0.5px solid var(--border); cursor: pointer; background: transparent; color: var(--text-2); transition: all 0.15s; }
   .sku-tab:hover { background: var(--surface2); }
-  .sku-tab.active {
-    background: var(--text);
-    color: var(--surface);
-    border-color: var(--text);
-  }
+  .sku-tab.active { background: var(--text); color: var(--surface); border-color: var(--text); }
 
-  /* ── Legend ── */
-  .legend {
-    display: flex;
-    gap: 14px;
-    font-size: 11px;
-    font-family: 'Courier New', monospace;
-    color: var(--text-3);
-    margin-bottom: 10px;
-    flex-wrap: wrap;
-  }
+  /* Legend */
+  .legend { display: flex; gap: 14px; font-size: 11px; font-family: 'Courier New', monospace; color: var(--text-3); margin-bottom: 10px; flex-wrap: wrap; }
   .legend span { display: flex; align-items: center; gap: 5px; }
   .legend-dot { width: 20px; height: 3px; border-radius: 2px; flex-shrink: 0; }
 
-  /* ── Footer note ── */
-  .formula-box {
-    background: var(--surface);
-    border: 0.5px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 1.25rem 1.5rem;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1.5rem;
-  }
-  .formula-box h4 {
-    font-size: 11px;
-    font-family: 'Courier New', monospace;
-    color: var(--text-3);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-bottom: 6px;
-  }
-  .formula-box p {
-    font-size: 13px;
-    color: var(--text-2);
-    font-family: 'Courier New', monospace;
-    line-height: 1.6;
-  }
-  .formula-box .eq {
-    font-size: 15px;
-    color: var(--text);
-    margin-bottom: 4px;
+  /* Demand chart */
+  .demand-chart-wrap { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 2rem; }
+
+  /* Formula box */
+  .formula-box { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+  .formula-box h4 { font-size: 11px; font-family: 'Courier New', monospace; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .formula-box p { font-size: 13px; color: var(--text-2); font-family: 'Courier New', monospace; line-height: 1.6; }
+  .formula-box .eq { font-size: 15px; color: var(--text); margin-bottom: 4px; }
+
+  /* Dashboard hidden until data loaded */
+  #dashboard { display: none; }
+  #upload-section { display: block; }
+
+  /* Pagination */
+  .pagination { display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin-top: 10px; font-family: 'Courier New', monospace; font-size: 12px; color: var(--text-2); }
+  .page-btn { padding: 4px 10px; border-radius: var(--radius); border: 0.5px solid var(--border-strong); background: transparent; color: var(--text-2); cursor: pointer; font-family: 'Courier New', monospace; font-size: 12px; }
+  .page-btn:hover { background: var(--surface2); }
+  .page-btn.active { background: var(--text); color: var(--surface); border-color: var(--text); }
+  .page-btn:disabled { opacity: 0.4; cursor: default; }
+
+  @media (max-width: 768px) {
+    .metrics { grid-template-columns: 1fr 1fr; }
+    .controls { grid-template-columns: 1fr; }
+    .chart-row { grid-template-columns: 1fr; }
+    .formula-box { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -330,173 +180,448 @@
 <header>
   <div>
     <h1>Inventory Optimization <span>Model</span></h1>
-    <p style="margin-top:4px">Supply chain digital twin — synthetic data, EOQ + safety stock</p>
+    <p class="mono" style="margin-top:4px;font-size:13px;color:var(--text-3)">UCI Online Retail Dataset — real transaction data → EOQ + safety stock</p>
   </div>
-  <p id="last-updated">Updated: —</p>
+  <p class="mono" id="last-updated" style="font-size:12px;color:var(--text-3)">No data loaded</p>
 </header>
 
-<!-- Metric Cards -->
-<p class="section-label">Summary</p>
-<div class="metrics" id="metrics"></div>
-
-<!-- Controls -->
-<p class="section-label">Model parameters</p>
-<div class="controls">
-  <div class="ctrl-card">
-    <h3>Demand &amp; lead time</h3>
-    <div class="ctrl-row"><label>Avg daily demand (units)</label><input type="range" id="demand" min="10" max="200" step="1" value="80"><span class="val" id="demand-v">80</span></div>
-    <div class="ctrl-row"><label>Demand variability %</label><input type="range" id="demandVar" min="5" max="60" step="1" value="20"><span class="val" id="demandVar-v">20%</span></div>
-    <div class="ctrl-row"><label>Lead time (days)</label><input type="range" id="lead" min="1" max="30" step="1" value="7"><span class="val" id="lead-v">7</span></div>
-    <div class="ctrl-row"><label>Lead time variability %</label><input type="range" id="leadVar" min="0" max="50" step="1" value="15"><span class="val" id="leadVar-v">15%</span></div>
-    <div class="ctrl-row"><label>Service level %</label><input type="range" id="service" min="80" max="99" step="1" value="95"><span class="val" id="service-v">95%</span></div>
+<!-- Upload Section -->
+<div id="upload-section">
+  <p class="section-label">Load your dataset</p>
+  <div class="upload-zone" id="upload-zone">
+    <input type="file" id="csv-input" accept=".csv,.xlsx,.xls" />
+    <div class="upload-icon">📂</div>
+    <h2>Loading UCI Online Retail Dataset…</h2>
+    <p>
+      The dashboard automatically loads the dataset from GitHub.<br>
+      You may still upload another CSV to test different data.<br><br>
+      Required columns:
+      <strong>
+        StockCode, Description, Quantity,
+        InvoiceDate, UnitPrice
+      </strong>
+    </p>
+    <div class="progress-bar-wrap" id="progress-wrap">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
   </div>
-  <div class="ctrl-card">
-    <h3>Cost structure</h3>
-    <div class="ctrl-row"><label>Unit cost ($)</label><input type="range" id="unitCost" min="5" max="500" step="1" value="50"><span class="val" id="unitCost-v">$50</span></div>
-    <div class="ctrl-row"><label>Order cost ($)</label><input type="range" id="orderCost" min="10" max="500" step="5" value="100"><span class="val" id="orderCost-v">$100</span></div>
-    <div class="ctrl-row"><label>Holding cost % / yr</label><input type="range" id="holdPct" min="5" max="40" step="1" value="20"><span class="val" id="holdPct-v">20%</span></div>
-    <div class="ctrl-row"><label>Stockout cost ($/unit)</label><input type="range" id="stockoutCost" min="0" max="200" step="5" value="40"><span class="val" id="stockoutCost-v">$40</span></div>
-  </div>
+  <div id="banner" class="banner"></div>
 </div>
 
-<!-- SKU Table -->
-<p class="section-label">SKU inventory table</p>
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr>
-        <th>SKU</th>
-        <th>Category</th>
-        <th>Daily demand</th>
-        <th>EOQ (units)</th>
-        <th>Reorder point</th>
-        <th>Safety stock</th>
-        <th>Avg inventory</th>
-        <th>Orders/yr</th>
-        <th>Annual cost</th>
-        <th>Cover (days)</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody id="sku-body"></tbody>
-  </table>
-</div>
+<!-- Dashboard (shown after data loads) -->
+<div id="dashboard">
+  <div id="banner2" class="banner"></div>
 
-<!-- Charts -->
-<div class="chart-row">
-  <div class="chart-card">
-    <h3>Inventory simulation — 90 days</h3>
-    <div class="sku-tabs" id="sku-tabs"></div>
-    <div class="legend">
-      <span><span class="legend-dot" style="background:#378ADD"></span>Stock level</span>
-      <span><span class="legend-dot" style="background:#D4537E;border-top:2px dashed #D4537E"></span>Reorder point</span>
-      <span><span class="legend-dot" style="background:#639922"></span>Safety stock</span>
-    </div>
-    <div style="position:relative;height:240px;">
-      <canvas id="simChart"></canvas>
-    </div>
-  </div>
-  <div class="chart-card">
-    <h3>Annual cost breakdown by SKU</h3>
-    <div class="legend" id="cost-legend">
-      <span><span class="legend-dot" style="background:#378ADD"></span>Holding cost</span>
-      <span><span class="legend-dot" style="background:#D4537E"></span>Ordering cost</span>
-    </div>
-    <div style="position:relative;height:260px;">
-      <canvas id="costChart"></canvas>
-    </div>
-  </div>
-</div>
+  <!-- Dataset info bar -->
+  <div id="dataset-info" style="background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:12px 16px;margin-bottom:1.5rem;font-family:'Courier New',monospace;font-size:12px;color:var(--text-2);display:flex;gap:2rem;flex-wrap:wrap;"></div>
 
-<!-- Formula Reference -->
-<p class="section-label">Formula reference</p>
-<div class="formula-box">
-  <div>
-    <h4>Economic Order Quantity</h4>
-    <p class="eq">EOQ = √(2DS / H)</p>
-    <p>D = annual demand<br>S = order cost<br>H = holding cost/unit/yr</p>
+  <!-- Filters -->
+  <p class="section-label">Filters</p>
+  <div class="filters">
+    <label>Country</label>
+    <select id="filter-country"><option value="">All countries</option></select>
+    <label>Top N SKUs</label>
+    <select id="filter-topn">
+      <option value="5">Top 5</option>
+      <option value="10">Top 10</option>
+      <option value="20">Top 20</option>
+      <option value="50">Top 50</option>
+    </select>
+    <label>Min daily demand ≥</label>
+    <input type="number" id="filter-mindem" value="1" min="0" style="width:80px">
+    <button class="reset-btn" onclick="resetFilters()">Reset filters</button>
   </div>
-  <div>
-    <h4>Safety Stock</h4>
-    <p class="eq">SS = Z × √(L·σd² + d²·σL²)</p>
-    <p>Z = service level z-score<br>L = lead time, σd = demand std<br>d = avg demand, σL = LT std</p>
+
+  <!-- Metrics -->
+  <p class="section-label">Summary</p>
+  <div class="metrics" id="metrics"></div>
+
+  <!-- Controls -->
+  <p class="section-label">Model parameters</p>
+  <div class="controls">
+    <div class="ctrl-card">
+      <h3>Inventory model inputs</h3>
+      <div class="ctrl-row"><label>Lead time (days)</label><input type="range" id="lead" min="1" max="30" step="1" value="7"><span class="val" id="lead-v">7</span></div>
+      <div class="ctrl-row"><label>Lead time variability %</label><input type="range" id="leadVar" min="0" max="50" step="1" value="15"><span class="val" id="leadVar-v">15%</span></div>
+      <div class="ctrl-row"><label>Service level %</label><input type="range" id="service" min="80" max="99" step="1" value="95"><span class="val" id="service-v">95%</span></div>
+    </div>
+    <div class="ctrl-card">
+      <h3>Cost parameters</h3>
+      <div class="ctrl-row"><label>Order cost ($)</label><input type="range" id="orderCost" min="10" max="500" step="5" value="100"><span class="val" id="orderCost-v">$100</span></div>
+      <div class="ctrl-row"><label>Holding cost % / yr</label><input type="range" id="holdPct" min="5" max="40" step="1" value="20"><span class="val" id="holdPct-v">20%</span></div>
+      <div class="ctrl-row"><label>Stockout cost ($/unit)</label><input type="range" id="stockoutCost" min="0" max="200" step="5" value="40"><span class="val" id="stockoutCost-v">$40</span></div>
+    </div>
   </div>
-  <div>
-    <h4>Reorder Point</h4>
-    <p class="eq">ROP = d × L + SS</p>
-    <p>Place a new order when<br>inventory hits this level<br>to avoid stockouts</p>
+
+  <!-- Daily demand trend -->
+  <div class="demand-chart-wrap">
+    <h3 class="mono" style="font-size:12px;font-weight:normal;color:var(--text-2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:12px;">Daily demand trend — all selected SKUs over time</h3>
+    <div style="position:relative;height:180px;"><canvas id="demandChart"></canvas></div>
+  </div>
+
+  <!-- SKU Table -->
+  <p class="section-label">SKU inventory table <span id="sku-count" style="font-weight:normal;text-transform:none;letter-spacing:0"></span></p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th onclick="sortTable('code')">SKU ↕</th>
+          <th onclick="sortTable('desc')">Description ↕</th>
+          <th onclick="sortTable('demand')">Daily demand ↕</th>
+          <th onclick="sortTable('price')">Unit price ↕</th>
+          <th onclick="sortTable('eoq')">EOQ ↕</th>
+          <th onclick="sortTable('rop')">Reorder point ↕</th>
+          <th onclick="sortTable('ss')">Safety stock ↕</th>
+          <th onclick="sortTable('cost')">Annual cost ↕</th>
+          <th onclick="sortTable('cover')">Cover (days) ↕</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="sku-body"></tbody>
+    </table>
+  </div>
+  <div class="pagination" id="pagination"></div>
+
+  <!-- Charts -->
+  <div class="chart-row">
+    <div class="chart-card">
+      <h3>Inventory simulation — 90 days</h3>
+      <div class="sku-tabs" id="sku-tabs"></div>
+      <div class="legend">
+        <span><span class="legend-dot" style="background:#378ADD"></span>Stock level</span>
+        <span><span class="legend-dot" style="background:#D4537E"></span>Reorder point</span>
+        <span><span class="legend-dot" style="background:#639922"></span>Safety stock</span>
+      </div>
+      <div style="position:relative;height:240px;"><canvas id="simChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Annual cost breakdown (top SKUs)</h3>
+      <div class="legend">
+        <span><span class="legend-dot" style="background:#378ADD"></span>Holding</span>
+        <span><span class="legend-dot" style="background:#D4537E"></span>Ordering</span>
+      </div>
+      <div style="position:relative;height:260px;"><canvas id="costChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Formula Reference -->
+  <p class="section-label">Formula reference</p>
+  <div class="formula-box">
+    <div>
+      <h4>Economic Order Quantity</h4>
+      <p class="eq">EOQ = √(2DS / H)</p>
+      <p>D = annual demand<br>S = order cost<br>H = holding cost/unit/yr</p>
+    </div>
+    <div>
+      <h4>Safety Stock</h4>
+      <p class="eq">SS = Z × √(L·σd² + d²·σL²)</p>
+      <p>Z = service level z-score<br>L = lead time, σd = demand std<br>d = avg demand, σL = LT std</p>
+    </div>
+    <div>
+      <h4>Reorder Point</h4>
+      <p class="eq">ROP = d × L + SS</p>
+      <p>Place a new order when<br>inventory hits this level<br>to avoid stockouts</p>
+    </div>
   </div>
 </div>
 
 <script>
-// ── Data ────────────────────────────────────────────────────────────────────
-const SKUS = [
-  { id: 'SKU-001', cat: 'Electronics',  demMult: 1.0, costMult: 3.0, leadMult: 1.0 },
-  { id: 'SKU-002', cat: 'Packaging',    demMult: 2.5, costMult: 0.4, leadMult: 0.7 },
-  { id: 'SKU-003', cat: 'Raw Material', demMult: 1.8, costMult: 0.8, leadMult: 1.5 },
-  { id: 'SKU-004', cat: 'Spare Parts',  demMult: 0.4, costMult: 5.0, leadMult: 2.0 },
-  { id: 'SKU-005', cat: 'Consumables',  demMult: 3.2, costMult: 0.2, leadMult: 0.5 },
-];
-
-const Z_TABLE = { 80: 0.842, 85: 1.036, 90: 1.282, 95: 1.645, 97: 1.881, 99: 2.326 };
-
-// ── Math ────────────────────────────────────────────────────────────────────
+// ── Z-table ──────────────────────────────────────────────────────────────────
+const Z_TABLE = {80:0.842,85:1.036,90:1.282,95:1.645,97:1.881,99:2.326};
 function getZ(svc) {
   for (const k of Object.keys(Z_TABLE).map(Number).sort((a,b)=>a-b))
     if (svc <= k) return Z_TABLE[k];
   return 2.326;
 }
 
-function calcSKU(sku, p) {
-  const d       = p.demand * sku.demMult;
-  const dStd    = d * (p.demandVar / 100);
-  const L       = p.lead * sku.leadMult;
-  const lStd    = L * (p.leadVar / 100);
-  const uc      = p.unitCost * sku.costMult;
-  const h       = uc * (p.holdPct / 100);
-  const D_ann   = d * 365;
-  const eoq     = Math.round(Math.sqrt((2 * D_ann * p.orderCost) / h));
-  const z       = getZ(p.service);
-  const ss      = Math.round(z * Math.sqrt(L * dStd**2 + d**2 * lStd**2));
-  const rop     = Math.round(d * L + ss);
-  const cycleStock   = eoq / 2;
-  const avgInv       = cycleStock + ss;
-  const holdCost     = avgInv * h;
-  const orderFreq    = D_ann / eoq;
-  const orderingCost = orderFreq * p.orderCost;
-  const annualCost   = holdCost + orderingCost;
-  const coverDays    = avgInv / d;
-  return { d, dStd, L, lStd, uc, h, D_ann, eoq, z, ss, rop, cycleStock, avgInv, holdCost, orderingCost, annualCost, coverDays, orderFreq };
-}
-
-function getParams() {
-  const g = id => +document.getElementById(id).value;
-  return {
-    demand: g('demand'), demandVar: g('demandVar'),
-    lead: g('lead'),     leadVar: g('leadVar'),
-    service: g('service'),
-    unitCost: g('unitCost'), orderCost: g('orderCost'),
-    holdPct: g('holdPct'),   stockoutCost: g('stockoutCost'),
-  };
-}
+// ── State ────────────────────────────────────────────────────────────────────
+let rawRows = [];          // cleaned CSV rows
+let skuMap = {};           // StockCode → aggregated data
+let filteredSKUs = [];     // after filters applied
+let computedSKUs = [];     // after EOQ/SS calculated
+let activeSkuIdx = 0;
+let sortKey = 'demand';
+let sortAsc = false;
+let currentPage = 1;
+const PAGE_SIZE = 10;
+let simChartInst = null, costChartInst = null, demandChartInst = null;
+let dailyDemandSeries = {};  // date → total units
 
 // ── Formatting ───────────────────────────────────────────────────────────────
 const commas = n => Math.round(n).toLocaleString();
-const fmtD   = n => n >= 1e6 ? '$' + (n/1e6).toFixed(2) + 'M'
-                  : n >= 1e3 ? '$' + (n/1e3).toFixed(1) + 'k'
-                  : '$' + Math.round(n);
+const fmtD = n => n >= 1e6 ? '$'+(n/1e6).toFixed(2)+'M' : n >= 1e3 ? '$'+(n/1e3).toFixed(1)+'k' : '$'+Math.round(n);
+const fmtDec = n => n.toFixed(1);
 
-// ── Simulation ───────────────────────────────────────────────────────────────
-function simulateInventory(a, days = 90) {
+// ── Params ───────────────────────────────────────────────────────────────────
+function getParams() {
+  return {
+    lead: +document.getElementById('lead').value,
+    leadVar: +document.getElementById('leadVar').value,
+    service: +document.getElementById('service').value,
+    orderCost: +document.getElementById('orderCost').value,
+    holdPct: +document.getElementById('holdPct').value,
+    stockoutCost: +document.getElementById('stockoutCost').value,
+  };
+}
+
+// ── Auto-load CSV from GitHub ───────────────────────────────────────────────
+const GITHUB_CSV_URL =
+    'https://raw.githubusercontent.com/DesmondKu/Digital_Twin/main/online_retail_II.csv?v='
+  + Date.now();
+
+window.addEventListener('DOMContentLoaded', () => {
+  autoLoadCSV();
+});
+
+function autoLoadCSV() {
+  showBanner(
+    'banner',
+    'Loading dataset from GitHub...',
+    'info'
+  );
+
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('progress-bar').style.width = '15%';
+
+  Papa.parse(GITHUB_CSV_URL, {
+    download: true,
+    header: true,
+    skipEmptyLines: true,
+    worker: false,
+
+    complete(results) {
+      document.getElementById('progress-bar').style.width = '70%';
+
+      if (!results.data || results.data.length === 0) {
+        showBanner(
+          'banner',
+          'Failed to load CSV from GitHub.',
+          'err'
+        );
+        return;
+      }
+
+      processData(results.data, results.meta.fields || []);
+    },
+
+    error(err) {
+      showBanner(
+        'banner',
+        'GitHub CSV load failed: ' + err.message,
+        'err'
+      );
+    }
+  });
+}
+
+// ── CSV Parsing ───────────────────────────────────────────────────────────────
+function showBanner(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'banner banner-' + type;
+}
+
+document.getElementById('csv-input').addEventListener('change', function(e) {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+const zone = document.getElementById('upload-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('drag');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+function handleFile(file) {
+  showBanner('banner', `Parsing ${file.name} (${(file.size/1e6).toFixed(1)} MB)…`, 'info');
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('progress-bar').style.width = '10%';
+
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    worker: false,
+    step: null,
+    complete(results) {
+      document.getElementById('progress-bar').style.width = '60%';
+      processData(results.data, results.meta.fields || []);
+    },
+    error(err) {
+      showBanner('banner', 'Parse error: ' + err.message, 'err');
+    }
+  });
+}
+
+// ── Data Processing ───────────────────────────────────────────────────────────
+function processData(rows, fields) {
+  // Detect columns (case-insensitive)
+  const fi = f => fields.find(c => c.trim().toLowerCase() === f.toLowerCase()) || '';
+  const colStock    = fi('StockCode') || fi('Stock Code');
+  const colDesc     = fi('Description');
+  const colQty      = fi('Quantity');
+  const colDate     = fi('InvoiceDate') || fi('Invoice Date');
+  const colPrice    = fi('UnitPrice')   || fi('Unit Price') || fi('Price');
+  const colInvoice  = fi('InvoiceNo')   || fi('Invoice No');
+  const colCountry  = fi('Country');
+
+  if (!colStock || !colQty || !colDate) {
+    showBanner('banner', `Missing required columns. Found: [${fields.join(', ')}]. Need: StockCode, Quantity, InvoiceDate.`, 'err');
+    return;
+  }
+
+  document.getElementById('progress-bar').style.width = '75%';
+
+  // Clean rows
+  rawRows = [];
+  const skuAgg = {};   // StockCode → { desc, unitPrices[], dailyQty:{date->qty}, totalQty, country }
+  dailyDemandSeries = {};
+  const countries = new Set();
+  let cancelledCount = 0, badQtyCount = 0;
+
+  rows.forEach(row => {
+    const invoice = colInvoice ? (row[colInvoice] || '').trim() : '';
+    if (invoice.startsWith('C') || invoice.startsWith('c')) { cancelledCount++; return; }
+
+    const code  = (row[colStock] || '').trim();
+    const desc  = colDesc ? (row[colDesc] || '').trim() : code;
+    const qty   = parseFloat(row[colQty]);
+    const price = colPrice ? parseFloat(row[colPrice]) : NaN;
+    const dateRaw = colDate ? (row[colDate] || '').trim() : '';
+    const country = colCountry ? (row[colCountry] || '').trim() : '';
+
+    if (!code || isNaN(qty) || qty <= 0) { badQtyCount++; return; }
+
+    // Parse date — handles "12/1/2010 8:26" and ISO formats
+    const dateStr = dateRaw.split(' ')[0].split('T')[0];
+    let dateObj;
+    if (dateStr.includes('/')) {
+      const parts = dateStr.split('/');
+      // MM/DD/YYYY or DD/MM/YYYY — UCI uses DD/MM/YYYY
+      dateObj = new Date(`${parts[2]}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`);
+    } else {
+      dateObj = new Date(dateStr);
+    }
+    if (isNaN(dateObj.getTime())) return;
+    const dateKey = dateObj.toISOString().split('T')[0];
+
+    if (!skuAgg[code]) skuAgg[code] = { desc, unitPrices: [], dailyQty: {}, totalQty: 0, country };
+    skuAgg[code].totalQty += qty;
+    skuAgg[code].dailyQty[dateKey] = (skuAgg[code].dailyQty[dateKey] || 0) + qty;
+    if (!isNaN(price) && price > 0) skuAgg[code].unitPrices.push(price);
+    if (country) countries.add(country);
+    dailyDemandSeries[dateKey] = (dailyDemandSeries[dateKey] || 0) + qty;
+    rawRows.push(row);
+  });
+
+  document.getElementById('progress-bar').style.width = '90%';
+
+  // Build skuMap
+  skuMap = {};
+  const allDates = Object.keys(dailyDemandSeries).sort();
+  const daysSpan = allDates.length > 1
+    ? Math.max(1, Math.round((new Date(allDates[allDates.length-1]) - new Date(allDates[0])) / 86400000) + 1)
+    : 365;
+
+  Object.entries(skuAgg).forEach(([code, agg]) => {
+    const avgPrice = agg.unitPrices.length > 0 ? agg.unitPrices.reduce((s,v)=>s+v,0)/agg.unitPrices.length : 1;
+    const dailyDemand = agg.totalQty / daysSpan;
+    const dVals = Object.values(agg.dailyQty);
+    const mean = dVals.reduce((s,v)=>s+v,0) / Math.max(dVals.length, 1);
+    const variance = dVals.reduce((s,v)=>s+(v-mean)**2,0) / Math.max(dVals.length-1, 1);
+    const dStd = Math.sqrt(variance);
+    skuMap[code] = { code, desc: agg.desc, avgPrice, dailyDemand, dStd, totalQty: agg.totalQty, daysSpan, country: agg.country };
+  });
+
+  document.getElementById('progress-bar').style.width = '100%';
+
+  // Populate country filter
+  const countrySelect = document.getElementById('filter-country');
+  countrySelect.innerHTML = '<option value="">All countries</option>';
+  [...countries].sort().forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c; opt.textContent = c;
+    countrySelect.appendChild(opt);
+  });
+
+  // Dataset info
+  const dateRange = allDates.length > 0 ? `${allDates[0]} → ${allDates[allDates.length-1]}` : '—';
+  document.getElementById('dataset-info').innerHTML = [
+    `<span>📦 <strong>${Object.keys(skuMap).length}</strong> unique SKUs</span>`,
+    `<span>📋 <strong>${commas(rawRows.length)}</strong> valid transactions</span>`,
+    `<span>🚫 <strong>${commas(cancelledCount)}</strong> cancellations removed</span>`,
+    `<span>📅 <strong>${dateRange}</strong></span>`,
+    `<span>🌍 <strong>${countries.size}</strong> countries</span>`,
+    `<span>📆 <strong>${daysSpan}</strong> day span</span>`,
+  ].join('');
+
+  showBanner('banner', `✓ Loaded ${commas(rawRows.length)} transactions across ${Object.keys(skuMap).length} SKUs. Cancellations filtered out.`, 'ok');
+  document.getElementById('upload-section').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+
+  applyFiltersAndRefresh();
+  document.getElementById('last-updated').textContent = 'Loaded: ' + new Date().toLocaleTimeString();
+}
+
+// ── Filters ───────────────────────────────────────────────────────────────────
+function resetFilters() {
+  document.getElementById('filter-country').value = '';
+  document.getElementById('filter-topn').value = '10';
+  document.getElementById('filter-mindem').value = '1';
+  applyFiltersAndRefresh();
+}
+
+function applyFiltersAndRefresh() {
+  const country = document.getElementById('filter-country').value;
+  const topN    = +document.getElementById('filter-topn').value;
+  const minDem  = +document.getElementById('filter-mindem').value || 0;
+
+  let skus = Object.values(skuMap);
+  if (country) skus = skus.filter(s => s.country === country);
+  skus = skus.filter(s => s.dailyDemand >= minDem);
+  skus.sort((a,b) => b.dailyDemand - a.dailyDemand);
+  skus = skus.slice(0, topN);
+
+  filteredSKUs = skus;
+  activeSkuIdx = 0;
+  currentPage = 1;
+  refresh();
+}
+
+// ── EOQ / SS Calculation ──────────────────────────────────────────────────────
+function calcSKU(sku, p) {
+  const d       = sku.dailyDemand;
+  const dStd    = sku.dStd;
+  const L       = p.lead;
+  const lStd    = L * (p.leadVar / 100);
+  const uc      = sku.avgPrice;
+  const h       = uc * (p.holdPct / 100);
+  const D_ann   = d * 365;
+  const safediv = h > 0 ? h : 0.01;
+  const eoq     = Math.round(Math.sqrt((2 * D_ann * p.orderCost) / safediv));
+  const z       = getZ(p.service);
+  const ss      = Math.round(z * Math.sqrt(L * dStd**2 + d**2 * lStd**2));
+  const rop     = Math.round(d * L + ss);
+  const avgInv  = eoq / 2 + ss;
+  const holdCost    = avgInv * h;
+  const orderFreq   = D_ann / Math.max(eoq, 1);
+  const orderingCost = orderFreq * p.orderCost;
+  const annualCost  = holdCost + orderingCost;
+  const coverDays   = avgInv / Math.max(d, 0.001);
+  return { ...sku, d, dStd, L, lStd, uc, h, D_ann, eoq, z, ss, rop, avgInv, holdCost, orderingCost, annualCost, coverDays, orderFreq };
+}
+
+// ── Simulation ────────────────────────────────────────────────────────────────
+function simulateInventory(a, days=90) {
   let inv = a.rop + a.eoq;
   let pending = null;
   const levels = [];
   for (let t = 0; t < days; t++) {
-    const demand = Math.max(0, a.d + (Math.random() - 0.5) * 2 * a.dStd);
+    const demand = Math.max(0, a.d + (Math.random()-0.5)*2*a.dStd);
     inv = Math.max(0, inv - demand);
     if (pending && t >= pending.due) { inv += a.eoq; pending = null; }
     if (inv <= a.rop && !pending) {
-      const lt = Math.max(1, Math.round(a.L + (Math.random() - 0.5) * 2 * a.lStd));
+      const lt = Math.max(1, Math.round(a.L + (Math.random()-0.5)*2*a.lStd));
       pending = { due: t + lt };
     }
     levels.push(Math.max(0, Math.round(inv)));
@@ -504,54 +629,54 @@ function simulateInventory(a, days = 90) {
   return levels;
 }
 
-// ── Chart instances ──────────────────────────────────────────────────────────
-let simChartInst = null, costChartInst = null;
-let activeSkuIdx = 0;
+// ── Sorting ───────────────────────────────────────────────────────────────────
+const sortKeys = { code:'code', desc:'desc', demand:'d', price:'uc', eoq:'eoq', rop:'rop', ss:'ss', cost:'annualCost', cover:'coverDays' };
+window.sortTable = function(key) {
+  if (sortKey === key) sortAsc = !sortAsc; else { sortKey = key; sortAsc = false; }
+  currentPage = 1;
+  renderTable();
+  renderPagination();
+};
 
-// ── Renderers ────────────────────────────────────────────────────────────────
+// ── Renderers ─────────────────────────────────────────────────────────────────
 function renderMetrics(all) {
-  const totalCost  = all.reduce((s, a) => s + a.annualCost, 0);
-  const totalInv   = all.reduce((s, a) => s + a.avgInv, 0);
-  const totalSS    = all.reduce((s, a) => s + a.ss, 0);
-  const avgOrders  = all.reduce((s, a) => s + a.orderFreq, 0);
+  const totalCost = all.reduce((s,a)=>s+a.annualCost,0);
+  const totalInv  = all.reduce((s,a)=>s+a.avgInv,0);
+  const totalSS   = all.reduce((s,a)=>s+a.ss,0);
+  const totalOrders = all.reduce((s,a)=>s+a.orderFreq,0);
   document.getElementById('metrics').innerHTML = `
-    <div class="metric">
-      <div class="val">${fmtD(totalCost)}</div>
-      <div class="lbl">Total annual inv. cost</div>
-      <div class="sub">holding + ordering, all SKUs</div>
-    </div>
-    <div class="metric">
-      <div class="val">${commas(totalInv)}</div>
-      <div class="lbl">Avg units on hand</div>
-      <div class="sub">cycle stock + safety stock</div>
-    </div>
-    <div class="metric">
-      <div class="val">${commas(totalSS)}</div>
-      <div class="lbl">Total safety stock</div>
-      <div class="sub">buffer against variability</div>
-    </div>
-    <div class="metric">
-      <div class="val">${Math.round(avgOrders)}</div>
-      <div class="lbl">Orders / year</div>
-      <div class="sub">across all 5 SKUs</div>
-    </div>
+    <div class="metric"><div class="val">${fmtD(totalCost)}</div><div class="lbl">Total annual inv. cost</div><div class="sub">holding + ordering</div></div>
+    <div class="metric"><div class="val">${commas(totalInv)}</div><div class="lbl">Avg units on hand</div><div class="sub">cycle + safety stock</div></div>
+    <div class="metric"><div class="val">${commas(totalSS)}</div><div class="lbl">Total safety stock</div><div class="sub">buffer against variability</div></div>
+    <div class="metric"><div class="val">${Math.round(totalOrders)}</div><div class="lbl">Orders / year</div><div class="sub">across selected SKUs</div></div>
   `;
 }
 
-function renderTable(all) {
-  document.getElementById('sku-body').innerHTML = SKUS.map((sku, i) => {
-    const a = all[i];
+function renderTable() {
+  const sk = sortKeys[sortKey] || 'd';
+  const sorted = [...computedSKUs].sort((a,b) => {
+    const av = typeof a[sk] === 'string' ? a[sk] : +a[sk];
+    const bv = typeof b[sk] === 'string' ? b[sk] : +b[sk];
+    if (typeof av === 'string') return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+    return sortAsc ? av - bv : bv - av;
+  });
+
+  const start = (currentPage-1)*PAGE_SIZE;
+  const page = sorted.slice(start, start+PAGE_SIZE);
+
+  document.getElementById('sku-count').textContent = `(${computedSKUs.length} SKUs)`;
+  document.getElementById('sku-body').innerHTML = page.map(a => {
     const cover = a.coverDays;
-    let [status, badge] = cover >= 14 ? ['Healthy','badge-ok'] : cover >= 7 ? ['Monitor','badge-warn'] : ['Critical','badge-crit'];
+    const [status, badge] = cover>=14 ? ['Healthy','badge-ok'] : cover>=7 ? ['Monitor','badge-warn'] : ['Critical','badge-crit'];
+    const descShort = a.desc.length > 28 ? a.desc.slice(0,28)+'…' : a.desc;
     return `<tr>
-      <td style="font-weight:bold" class="mono">${sku.id}</td>
-      <td style="color:var(--text-2)">${sku.cat}</td>
-      <td class="mono">${Math.round(a.d).toLocaleString()}</td>
+      <td class="mono" style="font-weight:bold">${a.code}</td>
+      <td title="${a.desc}">${descShort}</td>
+      <td class="mono">${fmtDec(a.d)}</td>
+      <td class="mono">$${a.uc.toFixed(2)}</td>
       <td class="mono" style="font-weight:bold">${commas(a.eoq)}</td>
       <td class="mono">${commas(a.rop)}</td>
       <td class="mono">${commas(a.ss)}</td>
-      <td class="mono">${commas(a.avgInv)}</td>
-      <td class="mono">${Math.round(a.orderFreq)}</td>
       <td class="mono">${fmtD(a.annualCost)}</td>
       <td class="mono">${cover.toFixed(1)}</td>
       <td><span class="badge ${badge}">${status}</span></td>
@@ -559,101 +684,147 @@ function renderTable(all) {
   }).join('');
 }
 
+function renderPagination() {
+  const total = Math.ceil(computedSKUs.length / PAGE_SIZE);
+  if (total <= 1) { document.getElementById('pagination').innerHTML = ''; return; }
+  let html = `<span>Page ${currentPage} of ${total}</span>`;
+  html += `<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>← Prev</button>`;
+  for (let i=1;i<=total;i++) {
+    if (i===1||i===total||Math.abs(i-currentPage)<=1)
+      html += `<button class="page-btn${i===currentPage?' active':''}" onclick="goPage(${i})">${i}</button>`;
+    else if (Math.abs(i-currentPage)===2)
+      html += `<span style="color:var(--text-3)">…</span>`;
+  }
+  html += `<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===total?'disabled':''}>Next →</button>`;
+  document.getElementById('pagination').innerHTML = html;
+}
+window.goPage = function(p) { currentPage = p; renderTable(); renderPagination(); };
+
 function renderSkuTabs() {
-  document.getElementById('sku-tabs').innerHTML = SKUS.map((s, i) =>
-    `<button class="sku-tab${i === activeSkuIdx ? ' active' : ''}" onclick="setActiveSku(${i})">${s.id}</button>`
+  const top5 = computedSKUs.slice(0,5);
+  document.getElementById('sku-tabs').innerHTML = top5.map((s,i)=>
+    `<button class="sku-tab${i===activeSkuIdx?' active':''}" onclick="setActiveSku(${i})" title="${s.desc}">${s.code}</button>`
   ).join('');
 }
 
 function renderSimChart(all) {
-  const a = all[activeSkuIdx];
+  const a = all[Math.min(activeSkuIdx, all.length-1)];
+  if (!a) return;
   const levels = simulateInventory(a);
-  const days = Array.from({ length: 90 }, (_, i) => i + 1);
+  const days = Array.from({length:90},(_,i)=>i+1);
   if (simChartInst) simChartInst.destroy();
   simChartInst = new Chart(document.getElementById('simChart'), {
     type: 'line',
     data: {
       labels: days,
       datasets: [
-        { label: 'Stock level',   data: levels,             borderColor: '#378ADD', backgroundColor: 'rgba(55,138,221,0.08)', borderWidth: 1.5, fill: true,  tension: 0.3, pointRadius: 0 },
-        { label: 'Reorder point', data: days.map(() => a.rop), borderColor: '#D4537E', borderDash: [5,4], borderWidth: 1.5, fill: false, pointRadius: 0 },
-        { label: 'Safety stock',  data: days.map(() => a.ss),  borderColor: '#639922', borderDash: [2,3], borderWidth: 1.0, fill: true,  backgroundColor: 'rgba(99,153,34,0.07)', pointRadius: 0 },
+        { label:'Stock level',   data:levels,            borderColor:'#378ADD', backgroundColor:'rgba(55,138,221,0.08)', borderWidth:1.5, fill:true,  tension:0.3, pointRadius:0 },
+        { label:'Reorder point', data:days.map(()=>a.rop), borderColor:'#D4537E', borderDash:[5,4], borderWidth:1.5, fill:false, pointRadius:0 },
+        { label:'Safety stock',  data:days.map(()=>a.ss),  borderColor:'#639922', borderDash:[2,3], borderWidth:1.0, fill:true,  backgroundColor:'rgba(99,153,34,0.07)', pointRadius:0 },
       ]
     },
     options: {
-      responsive: true, maintainAspectRatio: false,
-      animation: { duration: 300 },
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { grid: { color: 'rgba(128,128,128,0.08)' }, ticks: { color: '#888', font: { size: 10, family: 'Courier New' }, maxTicksLimit: 10 } },
-        y: { grid: { color: 'rgba(128,128,128,0.08)' }, ticks: { color: '#888', font: { size: 10, family: 'Courier New' } }, min: 0 }
+      responsive:true, maintainAspectRatio:false, animation:{duration:300},
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${Math.round(ctx.parsed.y).toLocaleString()} units`}}},
+      scales:{
+        x:{grid:{color:'rgba(128,128,128,0.08)'},ticks:{color:'#888',font:{size:10,family:'Courier New'},maxTicksLimit:10}},
+        y:{grid:{color:'rgba(128,128,128,0.08)'},ticks:{color:'#888',font:{size:10,family:'Courier New'}},min:0}
       }
     }
   });
 }
 
 function renderCostChart(all) {
-  const labels   = SKUS.map(s => s.id);
-  const holding  = all.map(a => Math.round(a.holdCost));
-  const ordering = all.map(a => Math.round(a.orderingCost));
+  const top = all.slice(0,8);
   if (costChartInst) costChartInst.destroy();
   costChartInst = new Chart(document.getElementById('costChart'), {
-    type: 'bar',
-    data: {
-      labels,
-      datasets: [
-        { label: 'Holding cost',  data: holding,  backgroundColor: '#378ADD', borderRadius: 2 },
-        { label: 'Ordering cost', data: ordering, backgroundColor: '#D4537E', borderRadius: 2 },
+    type:'bar',
+    data:{
+      labels: top.map(a=>a.code),
+      datasets:[
+        {label:'Holding cost',  data:top.map(a=>Math.round(a.holdCost)),    backgroundColor:'#378ADD', borderRadius:2},
+        {label:'Ordering cost', data:top.map(a=>Math.round(a.orderingCost)),backgroundColor:'#D4537E', borderRadius:2},
       ]
     },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      animation: { duration: 300 },
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => '$' + ctx.parsed.y.toLocaleString() } } },
-      scales: {
-        x: { stacked: true, grid: { display: false }, ticks: { color: '#888', font: { size: 10, family: 'Courier New' } } },
-        y: { stacked: true, grid: { color: 'rgba(128,128,128,0.08)' }, ticks: { color: '#888', font: { size: 10, family: 'Courier New' }, callback: v => fmtD(v) } }
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{duration:300},
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>'$'+ctx.parsed.y.toLocaleString()}}},
+      scales:{
+        x:{stacked:true, grid:{display:false}, ticks:{color:'#888',font:{size:10,family:'Courier New'}}},
+        y:{stacked:true, grid:{color:'rgba(128,128,128,0.08)'}, ticks:{color:'#888',font:{size:10,family:'Courier New'},callback:v=>fmtD(v)}}
       }
     }
   });
 }
 
-// ── Main refresh ─────────────────────────────────────────────────────────────
+function renderDemandChart() {
+  const allDates = Object.keys(dailyDemandSeries).sort();
+  if (allDates.length === 0) return;
+  // Aggregate by week to reduce density
+  const weekly = {};
+  allDates.forEach(d => {
+    const dt = new Date(d);
+    const weekStart = new Date(dt);
+    weekStart.setDate(dt.getDate() - dt.getDay());
+    const wk = weekStart.toISOString().split('T')[0];
+    weekly[wk] = (weekly[wk]||0) + (dailyDemandSeries[d]||0);
+  });
+  const wks = Object.keys(weekly).sort();
+  if (demandChartInst) demandChartInst.destroy();
+  demandChartInst = new Chart(document.getElementById('demandChart'), {
+    type:'line',
+    data:{
+      labels: wks,
+      datasets:[{
+        label:'Weekly demand (units)', data:wks.map(w=>Math.round(weekly[w])),
+        borderColor:'#378ADD', backgroundColor:'rgba(55,138,221,0.08)',
+        borderWidth:1.5, fill:true, tension:0.4, pointRadius:0
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{duration:300},
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>`${Math.round(ctx.parsed.y).toLocaleString()} units`}}},
+      scales:{
+        x:{grid:{display:false}, ticks:{color:'#888',font:{size:10,family:'Courier New'},maxTicksLimit:12}},
+        y:{grid:{color:'rgba(128,128,128,0.08)'},ticks:{color:'#888',font:{size:10,family:'Courier New'},callback:v=>commas(v)}}
+      }
+    }
+  });
+}
+
+// ── Main refresh ──────────────────────────────────────────────────────────────
 function refresh() {
-  const p   = getParams();
-  const all = SKUS.map(s => calcSKU(s, p));
-  renderMetrics(all);
-  renderTable(all);
+  const p = getParams();
+  computedSKUs = filteredSKUs.map(s => calcSKU(s, p));
+  computedSKUs.sort((a,b) => b.d - a.d); // default sort: demand desc
+  renderMetrics(computedSKUs);
+  renderTable();
+  renderPagination();
   renderSkuTabs();
-  renderSimChart(all);
-  renderCostChart(all);
-  document.getElementById('last-updated').textContent =
-    'Updated: ' + new Date().toLocaleTimeString();
+  renderSimChart(computedSKUs);
+  renderCostChart(computedSKUs);
+  renderDemandChart();
 }
 
 window.setActiveSku = function(i) {
   activeSkuIdx = i;
-  const p   = getParams();
-  const all = SKUS.map(s => calcSKU(s, p));
   renderSkuTabs();
-  renderSimChart(all);
+  renderSimChart(computedSKUs);
 };
 
 // ── Slider wiring ─────────────────────────────────────────────────────────────
-const sliderFmt = {
-  demand: v => v, demandVar: v => v + '%', lead: v => v, leadVar: v => v + '%',
-  service: v => v + '%', unitCost: v => '$' + v, orderCost: v => '$' + v,
-  holdPct: v => v + '%', stockoutCost: v => '$' + v,
-};
+const sliderFmt = { lead:v=>v, leadVar:v=>v+'%', service:v=>v+'%', orderCost:v=>'$'+v, holdPct:v=>v+'%', stockoutCost:v=>'$'+v };
 Object.keys(sliderFmt).forEach(id => {
-  document.getElementById(id).addEventListener('input', function () {
-    document.getElementById(id + '-v').textContent = sliderFmt[id](this.value);
+  document.getElementById(id).addEventListener('input', function() {
+    document.getElementById(id+'-v').textContent = sliderFmt[id](this.value);
     refresh();
   });
 });
 
-// ── Init ──────────────────────────────────────────────────────────────────────
-refresh();
+// ── Filter wiring ─────────────────────────────────────────────────────────────
+['filter-country','filter-topn','filter-mindem'].forEach(id => {
+  document.getElementById(id).addEventListener('change', applyFiltersAndRefresh);
+});
 </script>
 </body>
 </html>
