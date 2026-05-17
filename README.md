@@ -35,27 +35,9 @@ That's it. No server needed, no `npm install`, no Python environment.
 
 Online Retail II UCI: https://www.kaggle.com/datasets/mashlyn/online-retail-ii-uci?resource=download
 
----
 
-### Step 1 — Define SKUs with multipliers
 
-Instead of a real dataset, 5 SKUs are defined with multipliers that scale a single set of base parameters (set by the sliders):
-
-```javascript
-const SKUS = [
-  { id: 'SKU-001', cat: 'Electronics',  demMult: 1.0, costMult: 3.0, leadMult: 1.0 },
-  { id: 'SKU-002', cat: 'Packaging',    demMult: 2.5, costMult: 0.4, leadMult: 0.7 },
-  { id: 'SKU-003', cat: 'Raw Material', demMult: 1.8, costMult: 0.8, leadMult: 1.5 },
-  { id: 'SKU-004', cat: 'Spare Parts',  demMult: 0.4, costMult: 5.0, leadMult: 2.0 },
-  { id: 'SKU-005', cat: 'Consumables',  demMult: 3.2, costMult: 0.2, leadMult: 0.5 },
-];
-```
-
-If base demand is set to 80 units/day, SKU-002 gets `80 × 2.5 = 200`. This creates realistic variety across SKUs without a real dataset.
-
----
-
-### Step 2 — EOQ (Economic Order Quantity)
+### EOQ (Economic Order Quantity)
 
 EOQ finds the order quantity that minimizes the sum of **ordering cost** and **holding cost**:
 
@@ -71,7 +53,7 @@ H  =  holding cost per unit per year (unit cost × holding cost %)
 
 ---
 
-### Step 3 — Safety stock with combined variability
+### Safety stock with combined variability
 
 Safety stock is a buffer held to protect against stockouts when demand spikes or suppliers deliver late. The formula accounts for **both** sources of uncertainty simultaneously:
 
@@ -97,7 +79,7 @@ d   =  average daily demand
 
 ---
 
-### Step 4 — Reorder point
+### Reorder point
 
 The reorder point tells you when to place a new order so it arrives before you stock out:
 
@@ -109,7 +91,7 @@ When inventory drops to this level, a new order of size EOQ is triggered.
 
 ---
 
-### Step 5 — Simulate inventory over 90 days
+### Simulate inventory over 90 days
 
 For the chart, each day's demand is randomly sampled using a simplified normal-like approximation:
 
@@ -118,21 +100,6 @@ const demand = Math.max(0, avgDemand + (Math.random() - 0.5) * 2 * stdDev);
 ```
 
 When stock hits the reorder point, an order is placed with a randomly sampled lead time. The order arrives and replenishes stock. This creates the **sawtooth wave** pattern visible in the simulation chart.
-
----
-
-## Public datasets to replace synthetic data
-
-Once you want to move beyond synthetic data, these are good free starting points:
-
-| Dataset | Contents | Source |
-|---|---|---|
-| UCI Online Retail | 500k real UK retail transactions | [archive.ics.uci.edu](https://archive.ics.uci.edu/dataset/352/online+retail) |
-| Kaggle Supply Chain | Orders, shipping, product info | [kaggle.com](https://www.kaggle.com/datasets/harshsingh2209/supply-chain-analysis) |
-| Superstore Sales | Orders, categories, lead times | [kaggle.com](https://www.kaggle.com/datasets/vivek468/superstore-dataset-final) |
-| M5 Forecasting | Walmart item-level sales (competition) | [kaggle.com](https://www.kaggle.com/competitions/m5-forecasting-accuracy) |
-
-To plug real data in, calculate the average daily demand per SKU from your CSV and replace the `demMult` values accordingly.
 
 ---
 
