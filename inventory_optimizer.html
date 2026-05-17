@@ -185,6 +185,28 @@
   <p class="mono" id="last-updated" style="font-size:12px;color:var(--text-3)">No data loaded</p>
 </header>
 
+<!-- Upload Section -->
+<div id="upload-section">
+  <p class="section-label">Load your dataset</p>
+  <div class="upload-zone" id="upload-zone">
+    <input type="file" id="csv-input" accept=".csv,.xlsx,.xls" />
+    <div class="upload-icon">📂</div>
+    <h2>Loading UCI Online Retail Dataset…</h2>
+    <p>
+      The dashboard automatically loads the dataset from GitHub.<br>
+      You may still upload another CSV to test different data.<br><br>
+      Required columns:
+      <strong>
+        StockCode, Description, Quantity,
+        InvoiceDate, UnitPrice
+      </strong>
+    </p>
+    <div class="progress-bar-wrap" id="progress-wrap">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+  </div>
+  <div id="banner" class="banner"></div>
+</div>
 
 <!-- Dashboard (shown after data loads) -->
 <div id="dashboard">
@@ -344,7 +366,8 @@ function getParams() {
 
 // ── Auto-load CSV from GitHub ───────────────────────────────────────────────
 const GITHUB_CSV_URL =
-  'https://raw.githubusercontent.com/DesmondKu/Digital_Twin/main/online_retail_II.csv';
+    'https://raw.githubusercontent.com/DesmondKu/Digital_Twin/main/online_retail_II.csv?v='
+  + Date.now();
 
 window.addEventListener('DOMContentLoaded', () => {
   autoLoadCSV();
@@ -533,7 +556,7 @@ function processData(rows, fields) {
   ].join('');
 
   showBanner('banner', `✓ Loaded ${commas(rawRows.length)} transactions across ${Object.keys(skuMap).length} SKUs. Cancellations filtered out.`, 'ok');
-  
+  document.getElementById('upload-section').style.display = 'none';
   document.getElementById('dashboard').style.display = 'block';
 
   applyFiltersAndRefresh();
